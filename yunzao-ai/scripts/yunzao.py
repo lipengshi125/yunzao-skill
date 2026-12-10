@@ -134,6 +134,79 @@ def billing(cmd, start=None, end=None):
     return request("GET", "/v1/dashboard/billing/usage?start_date=%s&end_date=%s" % (start, end))
 
 
+BUNDLED_TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "references", "models.json")
+CACHE_PATH = os.path.join(os.path.expanduser("~"), ".yunzao", "models_cache.json")
+
+
+def _valid_table(table):
+    return isinstance(table, dict) and isinstance(table.get("models"), dict)
+
+
+def load_table():
+    """Parameter table. Order: server copy, local cache, bundled copy.
+
+    Override the server URL with env YUNZAO_MODELS_URL.
+    Returns (table, source).
+    """
+    url = os.environ.get("YUNZAO_MODELS_URL", base_url() + "/skill/models.json")
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            table = json.loads(resp.read().decode("utf-8"))
+        if _valid_table(table):
+            try:
+                os.makedirs(os.path.dirname(CACHE_PATH), exist_ok=True)
+                with open(CACHE_PATH, "w", encoding="utf-8") as f:
+                    json.dump(table, f)
+            except OSError:
+                pass
+            return table, "server"
+    except (OSError, ValueError):
+        pass
+    for path, source in ((CACHE_PATH, "cache"), (BUNDLED_TABLE, "bundled")):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                table = json.load(f)
+            if _valid_table(table):
+                return table, source
+        except (OSError, ValueError):
+            continue
+    return {"templates": {}, "models": {}}, "none"
+
+
+def resolve_model(table, model_id):
+    """Merge a model entry over its template."""
+    entry = dict(table["models"][model_id])
+    template = (table.get("templates") or {}).get(entry.pop("template", None)) or {}
+    return {**template, **entry}
+
+
+def list_models():
+    """Models this key can use (GET /v1/models) with their parameters.
+
+    /v1/models does not say image vs video and has no parameters, so type and
+    parameters come from the table. Models missing from the table are listed
+    under "unclassified" instead of being hidden.
+    """
+    res = request("GET", "/v1/models")
+    items = res.get("data") if isinstance(res, dict) else res
+    ids = set()
+    for it in items or []:
+        mid = it.get("id") if isinstance(it, dict) else it
+        if isinstance(mid, str):
+            ids.add(mid)
+    table, source = load_table()
+    out = {"table_source": source, "table_updated": table.get("updated"),
+           "image": {}, "video": {}, "unclassified": []}
+    for mid in sorted(ids):
+        known = table["models"].get(mid)
+        if isinstance(known, dict) and known.get("type") in ("image", "video"):
+            out[known["type"]][mid] = resolve_model(table, mid)
+        else:
+            out["unclassified"].append(mid)
+    return out
+
+
 def poll(kind, task_id, timeout):
     interval, default_timeout = POLL[kind]
     deadline = time.time() + (timeout or default_timeout)
@@ -218,6 +291,7 @@ def build_parser():
     p.add_argument("--audio", action="append", default=[], help="audio URL, repeatable")
     add_common(p)
 
+    sub.add_parser("models", help="list models this key can use (read-only, free)")
     sub.add_parser("balance", help="show the key's total quota (read-only, free)")
 
     p = sub.add_parser("usage", help="show cumulative usage (read-only, free)")
@@ -239,6 +313,9 @@ def run(args):
 
     if args.cmd == "status":
         return query(args.kind, args.task_id), 0
+
+    if args.cmd == "models":
+        return list_models(), 0
 
     if args.cmd in ("balance", "usage"):
         return billing(args.cmd, getattr(args, "start_date", None), getattr(args, "end_date", None)), 0

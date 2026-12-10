@@ -1,5 +1,5 @@
 ---
-name: yunzao-media
+name: yunzao-ai
 description: Generate images and videos through the Yunzao API (yunzao.qzz.io). Use when the user wants to create, draw, or generate an image or video, text-to-image, image-to-video, reference-image generation, or mentions Yunzao, banana, seedream, seedance, gpt-image, wan, or grok-imagine. Handles API key storage, task submission, polling, and downloading results.
 ---
 
@@ -22,7 +22,9 @@ The script reads the key from env `YUNZAO_API_KEY`, then from `~/.yunzao/config.
 
 ## 2. Pick a model
 
-Read `references/models.md` for the model list and the parameters each model accepts. If the user does not name a model, use the defaults below and say which one you used.
+Run `python scripts/yunzao.py models` first. It returns the models this key can use right now (live from the server), split into `image`, `video` and `unclassified`. Each model entry carries its allowed parameters (`resolution`, `ratio`, `duration`, `mode_type`, `max_images`, and so on). Treat this output as the source of truth for which models exist and which values they accept. The parameter table is fetched from the server each time, so it stays current without reinstalling this skill. If an entry has `"verified": false`, its parameters were not individually checked; if the server rejects a value, report the error and do not retry with guessed values.
+
+Models under `unclassified` are new or unknown: their type and parameters are not documented here. Tell the user, and ask which kind it is before using one. Never guess parameters from memory. If the user does not name a model, use the defaults below and say which one you used.
 
 - Image default: `banana-2.1`
 - Video default: `seedance-2.0`
