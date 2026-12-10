@@ -9,7 +9,7 @@
 ## 一键安装提示词（复制给 Codex）
 
 > 请帮我安装 Yunzao 图片与视频生成 Skill：
-> 使用 skill-installer，从 GitHub 仓库 `<你的GitHub用户名>/yunzao-skill` 的 `yunzao-ai` 目录安装（路径 `yunzao-ai`，分支 main）。
+> 使用 skill-installer，从 GitHub 仓库 `lipengshi125/yunzao-skill` 的 `yunzao-ai` 目录安装（路径 `yunzao-ai`，分支 main）。
 > 安装后请阅读该 Skill 的 SKILL.md，然后检查 `python` 是否可用，并引导我完成以下步骤：
 > 1. 我把 Yunzao API Key 发给你，你把它保存起来（用 Skill 里的 set-key 命令）。
 > 2. 用 banana-2.1 生成一张 1k 的测试图片，确认可用后告诉我可以开始创作了。
@@ -17,7 +17,7 @@
 如果 skill-installer 不可用，也可以手动安装：
 
 ```bash
-git clone https://github.com/<你的GitHub用户名>/yunzao-skill.git
+git clone https://github.com/lipengshi125/yunzao-skill.git
 # macOS / Linux
 cp -r yunzao-skill/yunzao-ai ~/.codex/skills/
 # Windows PowerShell
