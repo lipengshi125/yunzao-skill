@@ -64,8 +64,10 @@ python scripts/yunzao.py usage
 python scripts/yunzao.py usage --start-date 2026-12-01 --end-date 2026-12-12
 ```
 
-- `balance` returns the key's total quota. `usage` returns cumulative usage (`total_usage`) for the period. Default period: 2023-01-01 through tomorrow.
-- Report the returned fields as they are. Do not convert units or compute a remaining balance unless `references/models.md` or the user explains the unit.
+- `balance` returns `total`, `used` and `remaining`, already computed by the script (it divides `total_usage` by 100). Show it as `remaining / total`, for example `4.40 / 5.00`. Never add a currency symbol or a currency name such as dollars or yuan: the site decides the currency, and the `usd` in raw field names is only the API's naming. Do not recompute it yourself. The raw server fields are under `raw`.
+- `soft_limit_usd` and `hard_limit_usd` are often the same number. That is normal, not an error. Do not present them as two different amounts.
+- If `remaining` is missing, show `note` and the raw fields, and do not guess.
+- `usage` returns the server's raw cumulative usage for the period (`total_usage`, in hundredths of the quota unit; no currency implied). Default period: 2023-01-01 through tomorrow.
 - Run `balance` when the user asks about quota, and after an HTTP 402 error.
 - Do not run these before every generation. Only run them when asked or after a balance error.
 

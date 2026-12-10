@@ -121,10 +121,35 @@ def query(kind, task_id):
     return request("GET", "%s/%s" % (ENDPOINTS[kind], urllib.parse.quote(task_id, safe="")))
 
 
+# total_usage is reported in hundredths of the unit that hard_limit_usd uses.
+# The currency itself is whatever the site is configured to show; never assume one.
+USAGE_DIVISOR = 100
+
+
+def balance_summary():
+    """Quota left on this key (currency-neutral), plus the raw server fields."""
+    sub = request("GET", "/v1/dashboard/billing/subscription")
+    usage = billing("usage")
+    out = {"raw": {"subscription": sub, "usage": usage}}
+    limit = sub.get("hard_limit_usd", sub.get("quota_limit")) if isinstance(sub, dict) else None
+    used_raw = usage.get("total_usage") if isinstance(usage, dict) else None
+    if not isinstance(limit, (int, float)) or not isinstance(used_raw, (int, float)):
+        out["note"] = "cannot compute remaining: need numeric hard_limit_usd and total_usage, see raw"
+        return out
+    used = used_raw / USAGE_DIVISOR
+    out.update({
+        "total": round(limit, 4),
+        "used": round(used, 4),
+        "remaining": round(max(0, limit - used), 4),
+        "note": "used = total_usage / 100, cumulative since 2023-01-01. Currency follows the site's own setting; do not add a currency symbol.",
+    })
+    return out
+
+
 def billing(cmd, start=None, end=None):
-    """Read-only account queries. Returns the server's JSON unchanged."""
+    """Read-only account queries. 'usage' returns the server's JSON unchanged."""
     if cmd == "balance":
-        return request("GET", "/v1/dashboard/billing/subscription")
+        return balance_summary()
     from datetime import date, timedelta
     try:
         start = date.fromisoformat(start).isoformat() if start else "2023-01-01"
