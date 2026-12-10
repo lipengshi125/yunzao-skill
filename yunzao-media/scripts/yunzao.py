@@ -121,6 +121,19 @@ def query(kind, task_id):
     return request("GET", "%s/%s" % (ENDPOINTS[kind], urllib.parse.quote(task_id, safe="")))
 
 
+def billing(cmd, start=None, end=None):
+    """Read-only account queries. Returns the server's JSON unchanged."""
+    if cmd == "balance":
+        return request("GET", "/v1/dashboard/billing/subscription")
+    from datetime import date, timedelta
+    try:
+        start = date.fromisoformat(start).isoformat() if start else "2023-01-01"
+        end = date.fromisoformat(end).isoformat() if end else (date.today() + timedelta(days=1)).isoformat()
+    except ValueError:
+        raise YunzaoError("dates must use YYYY-MM-DD")
+    return request("GET", "/v1/dashboard/billing/usage?start_date=%s&end_date=%s" % (start, end))
+
+
 def poll(kind, task_id, timeout):
     interval, default_timeout = POLL[kind]
     deadline = time.time() + (timeout or default_timeout)
@@ -205,6 +218,12 @@ def build_parser():
     p.add_argument("--audio", action="append", default=[], help="audio URL, repeatable")
     add_common(p)
 
+    sub.add_parser("balance", help="show the key's total quota (read-only, free)")
+
+    p = sub.add_parser("usage", help="show cumulative usage (read-only, free)")
+    p.add_argument("--start-date", default=None, help="YYYY-MM-DD (default 2023-01-01)")
+    p.add_argument("--end-date", default=None, help="YYYY-MM-DD (default tomorrow)")
+
     for name in ("status", "wait"):
         p = sub.add_parser(name, help="query once" if name == "status" else "poll until done and download")
         p.add_argument("task_id")
@@ -220,6 +239,9 @@ def run(args):
 
     if args.cmd == "status":
         return query(args.kind, args.task_id), 0
+
+    if args.cmd in ("balance", "usage"):
+        return billing(args.cmd, getattr(args, "start_date", None), getattr(args, "end_date", None)), 0
 
     if args.cmd in ("image", "video"):
         kind = args.cmd

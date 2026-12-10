@@ -52,6 +52,21 @@ python scripts/yunzao.py video --model seedance-2.0 --prompt "..." --mode-type t
 - `--duration`: 4 to 15 seconds.
 - Limits: up to 9 images, 3 videos, 3 audios.
 
+## Balance and usage
+
+These two commands are read-only and do not spend balance. They need a valid key.
+
+```
+python scripts/yunzao.py balance
+python scripts/yunzao.py usage
+python scripts/yunzao.py usage --start-date 2026-12-01 --end-date 2026-12-12
+```
+
+- `balance` returns the key's total quota. `usage` returns cumulative usage (`total_usage`) for the period. Default period: 2023-01-01 through tomorrow.
+- Report the returned fields as they are. Do not convert units or compute a remaining balance unless `references/models.md` or the user explains the unit.
+- Run `balance` when the user asks about quota, and after an HTTP 402 error.
+- Do not run these before every generation. Only run them when asked or after a balance error.
+
 ## 5. Waiting and results
 
 - The script submits the task, polls until it finishes, then downloads the file to `--out`. Progress goes to stderr. The final result is JSON on stdout.
